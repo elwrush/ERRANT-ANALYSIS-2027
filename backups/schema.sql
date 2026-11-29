@@ -563,6 +563,19 @@ $$;
 ALTER FUNCTION "public"."verify_student_password"("p_student_id" "text", "p_password" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."vocab_entry_response_id"() RETURNS "trigger"
+    LANGUAGE "plpgsql"
+    AS $$
+begin
+  new.response_id := upper(new.class_name) || '|' || new.entry_id || '|' || new.student_id;
+  return new;
+end
+$$;
+
+
+ALTER FUNCTION "public"."vocab_entry_response_id"() OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."cambridge-listening-grades" (
     "id" bigint NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
@@ -1558,6 +1571,172 @@ CREATE TABLE IF NOT EXISTS "public"."text_samples" (
 ALTER TABLE "public"."text_samples" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."vocab_entry_scores" (
+    "id" bigint NOT NULL,
+    "student_id" "text" NOT NULL,
+    "name" "text" NOT NULL,
+    "class_name" "text" NOT NULL,
+    "entry_id" "text" NOT NULL,
+    "score" numeric NOT NULL,
+    "status" "text" DEFAULT 'marked'::"text" NOT NULL,
+    "response_id" "text" NOT NULL,
+    "marked_at" timestamp with time zone,
+    "created" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "vocab_entry_scores_score_check" CHECK ((("score" >= (0)::numeric) AND ("score" <= (10)::numeric))),
+    CONSTRAINT "vocab_entry_scores_status_check" CHECK (("status" = ANY (ARRAY['marked'::"text", 'provisional'::"text", 'absent'::"text"])))
+);
+
+
+ALTER TABLE "public"."vocab_entry_scores" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."vocab_entry_scores" IS 'One base mark per student per paper. Ten letters; no per-item columns.';
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."vocab_entry_tests" (
+    "entry_id" "text" NOT NULL,
+    "level" "text" NOT NULL,
+    "academic_year" integer NOT NULL,
+    "term" "text" NOT NULL,
+    "week" integer NOT NULL,
+    "week_date" "date" NOT NULL,
+    "focus" "text" DEFAULT ''::"text" NOT NULL,
+    "bands" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
+    "max_marks" numeric DEFAULT 10 NOT NULL,
+    "key" "jsonb" NOT NULL,
+    "key_hash" "text" NOT NULL,
+    "published_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "vocab_entry_tests_level_check" CHECK (("level" = ANY (ARRAY['M2'::"text", 'M3'::"text"]))),
+    CONSTRAINT "vocab_entry_tests_max_marks_check" CHECK (("max_marks" > (0)::numeric)),
+    CONSTRAINT "vocab_entry_tests_week_check" CHECK ((("week" >= 1) AND ("week" <= 53)))
+);
+
+
+ALTER TABLE "public"."vocab_entry_tests" OWNER TO "postgres";
+
+
+COMMENT ON TABLE "public"."vocab_entry_tests" IS 'One row per vocabulary entry-ticket paper: level, week, band mix and the ten-letter key.';
+
+
+
+CREATE OR REPLACE VIEW "public"."vocab_entry_rankings" AS
+ WITH "joined" AS (
+         SELECT "s"."student_id",
+            "s"."name",
+            "s"."class_name",
+            "t"."entry_id",
+            "t"."level",
+            "t"."academic_year",
+            "t"."term",
+            "t"."week",
+            "t"."week_date",
+            "s"."score",
+            "t"."max_marks"
+           FROM ("public"."vocab_entry_scores" "s"
+             JOIN "public"."vocab_entry_tests" "t" ON (("t"."entry_id" = "s"."entry_id")))
+          WHERE ("s"."status" = 'marked'::"text")
+        ), "walked" AS (
+         SELECT "j"."student_id",
+            "j"."name",
+            "j"."class_name",
+            "j"."entry_id",
+            "j"."level",
+            "j"."academic_year",
+            "j"."term",
+            "j"."week",
+            "j"."week_date",
+            "j"."score",
+            "j"."max_marks",
+            "count"(*) OVER "w" AS "entries_sat",
+            "sum"("j"."score") OVER "w" AS "cumulative_score",
+            "sum"("j"."max_marks") OVER "w" AS "cumulative_possible",
+            "first_value"("j"."score") OVER (PARTITION BY "j"."student_id", "j"."academic_year", "j"."term" ORDER BY "j"."week_date") AS "baseline_score",
+            "lag"("j"."score") OVER (PARTITION BY "j"."student_id", "j"."academic_year", "j"."term" ORDER BY "j"."week_date") AS "previous_score"
+           FROM "joined" "j"
+          WINDOW "w" AS (PARTITION BY "j"."student_id", "j"."academic_year", "j"."term" ORDER BY "j"."week_date" ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+        ), "metrics" AS (
+         SELECT "walked"."student_id",
+            "walked"."name",
+            "walked"."class_name",
+            "walked"."entry_id",
+            "walked"."level",
+            "walked"."academic_year",
+            "walked"."term",
+            "walked"."week",
+            "walked"."week_date",
+            "walked"."score",
+            "walked"."max_marks",
+            "walked"."entries_sat",
+            "walked"."cumulative_score",
+            "walked"."cumulative_possible",
+            "round"(((100.0 * "walked"."cumulative_score") / NULLIF("walked"."cumulative_possible", (0)::numeric)), 2) AS "cumulative_pct",
+            ("walked"."cumulative_score" - "walked"."baseline_score") AS "improvement_since_base",
+                CASE
+                    WHEN ("walked"."entries_sat" > 1) THEN ("walked"."cumulative_score" - ("walked"."baseline_score" * ("walked"."entries_sat")::numeric))
+                    ELSE NULL::numeric
+                END AS "improvement_net",
+                CASE
+                    WHEN ("walked"."entries_sat" > 1) THEN "round"(((1.0 * ("walked"."cumulative_score" - ("walked"."baseline_score" * ("walked"."entries_sat")::numeric))) / ("walked"."entries_sat")::numeric), 3)
+                    ELSE NULL::numeric
+                END AS "improvement_per_entry",
+                CASE
+                    WHEN ("walked"."previous_score" IS NULL) THEN NULL::numeric
+                    ELSE ("walked"."score" - "walked"."previous_score")
+                END AS "latest_delta"
+           FROM "walked"
+        )
+ SELECT "metrics"."student_id",
+    "metrics"."name",
+    "metrics"."class_name",
+    "metrics"."entry_id",
+    "metrics"."level",
+    "metrics"."academic_year",
+    "metrics"."term",
+    "metrics"."week",
+    "metrics"."week_date",
+    "metrics"."score",
+    "metrics"."max_marks",
+    "metrics"."entries_sat",
+    "metrics"."cumulative_score",
+    "metrics"."cumulative_possible",
+    "metrics"."cumulative_pct",
+    "metrics"."improvement_since_base",
+    "metrics"."improvement_net",
+    "metrics"."improvement_per_entry",
+    "metrics"."latest_delta",
+    "dense_rank"() OVER (PARTITION BY "metrics"."class_name", "metrics"."academic_year", "metrics"."term" ORDER BY "metrics"."cumulative_score" DESC) AS "rank_cumulative",
+    "dense_rank"() OVER (PARTITION BY "metrics"."level", "metrics"."academic_year", "metrics"."term" ORDER BY "metrics"."cumulative_score" DESC) AS "rank_level_cumulative",
+    "dense_rank"() OVER (PARTITION BY "metrics"."class_name", "metrics"."academic_year", "metrics"."term" ORDER BY "metrics"."score" DESC) AS "rank_this_week",
+        CASE
+            WHEN ("metrics"."entries_sat" > 1) THEN "dense_rank"() OVER (PARTITION BY "metrics"."class_name", "metrics"."academic_year", "metrics"."term" ORDER BY "metrics"."improvement_net" DESC NULLS LAST)
+            ELSE NULL::bigint
+        END AS "rank_improvement",
+        CASE
+            WHEN ("metrics"."entries_sat" > 1) THEN "dense_rank"() OVER (PARTITION BY "metrics"."level", "metrics"."academic_year", "metrics"."term" ORDER BY "metrics"."improvement_net" DESC NULLS LAST)
+            ELSE NULL::bigint
+        END AS "rank_level_improvement"
+   FROM "metrics";
+
+
+ALTER VIEW "public"."vocab_entry_rankings" OWNER TO "postgres";
+
+
+COMMENT ON VIEW "public"."vocab_entry_rankings" IS 'Cumulative mark, improvement against the term baseline, and the five ranks. Nothing is stored.';
+
+
+
+ALTER TABLE "public"."vocab_entry_scores" ALTER COLUMN "id" ADD GENERATED BY DEFAULT AS IDENTITY (
+    SEQUENCE NAME "public"."vocab_entry_scores_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+
 CREATE TABLE IF NOT EXISTS "public"."writing_assessment_cambridge" (
     "student_id" "text" NOT NULL,
     "submission_date" timestamp with time zone DEFAULT "timezone"('Asia/Bangkok'::"text", "now"()) NOT NULL,
@@ -1779,6 +1958,26 @@ ALTER TABLE ONLY "public"."text_samples"
 
 
 
+ALTER TABLE ONLY "public"."vocab_entry_scores"
+    ADD CONSTRAINT "vocab_entry_scores_once" UNIQUE ("student_id", "entry_id");
+
+
+
+ALTER TABLE ONLY "public"."vocab_entry_scores"
+    ADD CONSTRAINT "vocab_entry_scores_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."vocab_entry_scores"
+    ADD CONSTRAINT "vocab_entry_scores_response" UNIQUE ("response_id");
+
+
+
+ALTER TABLE ONLY "public"."vocab_entry_tests"
+    ADD CONSTRAINT "vocab_entry_tests_pkey" PRIMARY KEY ("entry_id");
+
+
+
 CREATE INDEX "cafs_quiz_class_idx" ON "public"."current_affairs_scores" USING "btree" ("quiz_id", "class_name");
 
 
@@ -1879,6 +2078,10 @@ CREATE INDEX "idx_text_samples_level_type" ON "public"."text_samples" USING "btr
 
 
 
+CREATE UNIQUE INDEX "vocab_entry_tests_week_level_key" ON "public"."vocab_entry_tests" USING "btree" ("level", "academic_year", "term", "week");
+
+
+
 CREATE OR REPLACE TRIGGER "spelling_response_id" BEFORE INSERT OR UPDATE ON "public"."spelling" FOR EACH ROW EXECUTE FUNCTION "public"."spelling_response_id"();
 
 
@@ -1892,6 +2095,10 @@ CREATE OR REPLACE TRIGGER "trg_grammar_entry_response_id" BEFORE INSERT OR UPDAT
 
 
 CREATE OR REPLACE TRIGGER "trigger_update_overall_cefr" BEFORE INSERT OR UPDATE OF "cefr" ON "public"."student_submissions" FOR EACH ROW EXECUTE FUNCTION "public"."update_overall_cefr_trigger"();
+
+
+
+CREATE OR REPLACE TRIGGER "vocab_entry_response_id" BEFORE INSERT OR UPDATE ON "public"."vocab_entry_scores" FOR EACH ROW EXECUTE FUNCTION "public"."vocab_entry_response_id"();
 
 
 
@@ -1942,6 +2149,11 @@ ALTER TABLE ONLY "public"."text_samples"
 
 ALTER TABLE ONLY "public"."text_samples"
     ADD CONSTRAINT "text_samples_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "auth"."users"("id");
+
+
+
+ALTER TABLE ONLY "public"."vocab_entry_scores"
+    ADD CONSTRAINT "vocab_entry_scores_entry_id_fkey" FOREIGN KEY ("entry_id") REFERENCES "public"."vocab_entry_tests"("entry_id") ON UPDATE CASCADE ON DELETE RESTRICT;
 
 
 
@@ -2307,6 +2519,12 @@ GRANT ALL ON FUNCTION "public"."verify_student_password"("p_student_id" "text", 
 
 
 
+GRANT ALL ON FUNCTION "public"."vocab_entry_response_id"() TO "anon";
+GRANT ALL ON FUNCTION "public"."vocab_entry_response_id"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."vocab_entry_response_id"() TO "service_role";
+
+
+
 
 
 
@@ -2491,6 +2709,30 @@ GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE "public".
 GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE "public"."text_samples" TO "anon";
 GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE "public"."text_samples" TO "authenticated";
 GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE "public"."text_samples" TO "service_role";
+
+
+
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE "public"."vocab_entry_scores" TO "anon";
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE "public"."vocab_entry_scores" TO "authenticated";
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE "public"."vocab_entry_scores" TO "service_role";
+
+
+
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE "public"."vocab_entry_tests" TO "anon";
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE "public"."vocab_entry_tests" TO "authenticated";
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE "public"."vocab_entry_tests" TO "service_role";
+
+
+
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE "public"."vocab_entry_rankings" TO "anon";
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE "public"."vocab_entry_rankings" TO "authenticated";
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE "public"."vocab_entry_rankings" TO "service_role";
+
+
+
+GRANT ALL ON SEQUENCE "public"."vocab_entry_scores_id_seq" TO "anon";
+GRANT ALL ON SEQUENCE "public"."vocab_entry_scores_id_seq" TO "authenticated";
+GRANT ALL ON SEQUENCE "public"."vocab_entry_scores_id_seq" TO "service_role";
 
 
 
