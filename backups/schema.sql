@@ -414,6 +414,40 @@ $$;
 ALTER FUNCTION "public"."number_to_cefr"("num_value" numeric) OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."rls_auto_enable"() RETURNS "event_trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'pg_catalog'
+    AS $$
+DECLARE
+  cmd record;
+  tbl name;
+BEGIN
+  FOR cmd IN
+    SELECT *
+    FROM pg_event_trigger_ddl_commands()
+    WHERE command_tag IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')
+      AND object_type IN ('table','partitioned table')
+  LOOP
+     IF cmd.schema_name IS NOT NULL AND cmd.schema_name IN ('public') AND cmd.schema_name NOT IN ('pg_catalog','information_schema') AND cmd.schema_name NOT LIKE 'pg_toast%' AND cmd.schema_name NOT LIKE 'pg_temp%' THEN
+      BEGIN
+        SELECT c.relname INTO tbl FROM pg_catalog.pg_class c WHERE c.oid = cmd.objid;
+        EXECUTE format('alter table if exists %I.%I enable row level security', cmd.schema_name, tbl);
+        RAISE LOG 'rls_auto_enable: enabled RLS on %', cmd.object_identity;
+      EXCEPTION
+        WHEN OTHERS THEN
+          RAISE LOG 'rls_auto_enable: failed to enable RLS on %', cmd.object_identity;
+      END;
+     ELSE
+        RAISE LOG 'rls_auto_enable: skip % (either system schema or not in enforced list: %.)', cmd.object_identity, cmd.schema_name;
+     END IF;
+  END LOOP;
+END;
+$$;
+
+
+ALTER FUNCTION "public"."rls_auto_enable"() OWNER TO "postgres";
+
+
 CREATE PROCEDURE "public"."safe_insert_student_submission"(IN "p_student_id" "text", IN "p_skill" "text", IN "p_assessment_type" "text", IN "p_exam_question" "text", IN "p_exam_type" "text", IN "p_student_text" "text", IN "p_word_count" integer, IN "p_overall_score" numeric, IN "p_cefr_level" "text", IN "p_content_score" numeric, IN "p_communicative_achievement_score" numeric, IN "p_organisation_score" numeric, IN "p_language_score" numeric, IN "p_summary_comment" "text", IN "p_content_feedback" "text", IN "p_communicative_achievement_feedback" "text", IN "p_organisation_feedback" "text", IN "p_language_feedback" "text")
     LANGUAGE "plpgsql"
     AS $$
@@ -2485,6 +2519,12 @@ GRANT ALL ON FUNCTION "public"."number_to_cefr"("num_value" numeric) TO "service
 
 
 
+GRANT ALL ON FUNCTION "public"."rls_auto_enable"() TO "anon";
+GRANT ALL ON FUNCTION "public"."rls_auto_enable"() TO "authenticated";
+GRANT ALL ON FUNCTION "public"."rls_auto_enable"() TO "service_role";
+
+
+
 GRANT ALL ON PROCEDURE "public"."safe_insert_student_submission"(IN "p_student_id" "text", IN "p_skill" "text", IN "p_assessment_type" "text", IN "p_exam_question" "text", IN "p_exam_type" "text", IN "p_student_text" "text", IN "p_word_count" integer, IN "p_overall_score" numeric, IN "p_cefr_level" "text", IN "p_content_score" numeric, IN "p_communicative_achievement_score" numeric, IN "p_organisation_score" numeric, IN "p_language_score" numeric, IN "p_summary_comment" "text", IN "p_content_feedback" "text", IN "p_communicative_achievement_feedback" "text", IN "p_organisation_feedback" "text", IN "p_language_feedback" "text") TO "anon";
 GRANT ALL ON PROCEDURE "public"."safe_insert_student_submission"(IN "p_student_id" "text", IN "p_skill" "text", IN "p_assessment_type" "text", IN "p_exam_question" "text", IN "p_exam_type" "text", IN "p_student_text" "text", IN "p_word_count" integer, IN "p_overall_score" numeric, IN "p_cefr_level" "text", IN "p_content_score" numeric, IN "p_communicative_achievement_score" numeric, IN "p_organisation_score" numeric, IN "p_language_score" numeric, IN "p_summary_comment" "text", IN "p_content_feedback" "text", IN "p_communicative_achievement_feedback" "text", IN "p_organisation_feedback" "text", IN "p_language_feedback" "text") TO "authenticated";
 GRANT ALL ON PROCEDURE "public"."safe_insert_student_submission"(IN "p_student_id" "text", IN "p_skill" "text", IN "p_assessment_type" "text", IN "p_exam_question" "text", IN "p_exam_type" "text", IN "p_student_text" "text", IN "p_word_count" integer, IN "p_overall_score" numeric, IN "p_cefr_level" "text", IN "p_content_score" numeric, IN "p_communicative_achievement_score" numeric, IN "p_organisation_score" numeric, IN "p_language_score" numeric, IN "p_summary_comment" "text", IN "p_content_feedback" "text", IN "p_communicative_achievement_feedback" "text", IN "p_organisation_feedback" "text", IN "p_language_feedback" "text") TO "service_role";
@@ -2772,6 +2812,10 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT SELECT,INS
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLES TO "anon";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLES TO "authenticated";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLES TO "service_role";
+
+
+
+
 
 
 
