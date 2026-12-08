@@ -698,7 +698,32 @@ CREATE TABLE IF NOT EXISTS "public"."cambridge-listening-grades" (
     "q25" integer,
     "q25_response" "text",
     "q25_category" "text",
-    "percentage" integer
+    "percentage" integer,
+    "q1_error" "text",
+    "q2_error" "text",
+    "q3_error" "text",
+    "q4_error" "text",
+    "q5_error" "text",
+    "q6_error" "text",
+    "q7_error" "text",
+    "q8_error" "text",
+    "q9_error" "text",
+    "q10_error" "text",
+    "q11_error" "text",
+    "q12_error" "text",
+    "q13_error" "text",
+    "q14_error" "text",
+    "q15_error" "text",
+    "q16_error" "text",
+    "q17_error" "text",
+    "q18_error" "text",
+    "q19_error" "text",
+    "q20_error" "text",
+    "q21_error" "text",
+    "q22_error" "text",
+    "q23_error" "text",
+    "q24_error" "text",
+    "q25_error" "text"
 );
 
 
@@ -718,6 +743,126 @@ ALTER TABLE "public"."cambridge-listening-grades" ALTER COLUMN "id" ADD GENERATE
     CACHE 1
 );
 
+
+
+CREATE OR REPLACE VIEW "public"."cambridge_listening_grades" AS
+ SELECT "cambridge-listening-grades"."id",
+    "cambridge-listening-grades"."created_at",
+    "cambridge-listening-grades"."student_id",
+    "cambridge-listening-grades"."academic_year",
+    "cambridge-listening-grades"."submission_date",
+    "cambridge-listening-grades"."assessment_type",
+    "cambridge-listening-grades"."exam_type",
+    "cambridge-listening-grades"."topic",
+    "cambridge-listening-grades"."listening_score",
+    "cambridge-listening-grades"."listening_comment",
+    "cambridge-listening-grades"."overall_score",
+    "cambridge-listening-grades"."cefr",
+    "cambridge-listening-grades"."q1",
+    "cambridge-listening-grades"."q1_response",
+    "cambridge-listening-grades"."q1_category",
+    "cambridge-listening-grades"."q2",
+    "cambridge-listening-grades"."q2_response",
+    "cambridge-listening-grades"."q2_category",
+    "cambridge-listening-grades"."q3",
+    "cambridge-listening-grades"."q3_response",
+    "cambridge-listening-grades"."q3_category",
+    "cambridge-listening-grades"."q4",
+    "cambridge-listening-grades"."q4_response",
+    "cambridge-listening-grades"."q4_category",
+    "cambridge-listening-grades"."q5",
+    "cambridge-listening-grades"."q5_response",
+    "cambridge-listening-grades"."q5_category",
+    "cambridge-listening-grades"."q6",
+    "cambridge-listening-grades"."q6_response",
+    "cambridge-listening-grades"."q6_category",
+    "cambridge-listening-grades"."q7",
+    "cambridge-listening-grades"."q7_response",
+    "cambridge-listening-grades"."q7_category",
+    "cambridge-listening-grades"."q8",
+    "cambridge-listening-grades"."q8_response",
+    "cambridge-listening-grades"."q8_category",
+    "cambridge-listening-grades"."q9",
+    "cambridge-listening-grades"."q9_response",
+    "cambridge-listening-grades"."q9_category",
+    "cambridge-listening-grades"."q10",
+    "cambridge-listening-grades"."q10_response",
+    "cambridge-listening-grades"."q10_category",
+    "cambridge-listening-grades"."q11",
+    "cambridge-listening-grades"."q11_response",
+    "cambridge-listening-grades"."q11_category",
+    "cambridge-listening-grades"."q12",
+    "cambridge-listening-grades"."q12_response",
+    "cambridge-listening-grades"."q12_category",
+    "cambridge-listening-grades"."q13",
+    "cambridge-listening-grades"."q13_response",
+    "cambridge-listening-grades"."q13_category",
+    "cambridge-listening-grades"."q14",
+    "cambridge-listening-grades"."q14_response",
+    "cambridge-listening-grades"."q14_category",
+    "cambridge-listening-grades"."q15",
+    "cambridge-listening-grades"."q15_response",
+    "cambridge-listening-grades"."q15_category",
+    "cambridge-listening-grades"."q16",
+    "cambridge-listening-grades"."q16_response",
+    "cambridge-listening-grades"."q16_category",
+    "cambridge-listening-grades"."q17",
+    "cambridge-listening-grades"."q17_response",
+    "cambridge-listening-grades"."q17_category",
+    "cambridge-listening-grades"."q18",
+    "cambridge-listening-grades"."q18_response",
+    "cambridge-listening-grades"."q18_category",
+    "cambridge-listening-grades"."q19",
+    "cambridge-listening-grades"."q19_response",
+    "cambridge-listening-grades"."q19_category",
+    "cambridge-listening-grades"."q20",
+    "cambridge-listening-grades"."q20_response",
+    "cambridge-listening-grades"."q20_category",
+    "cambridge-listening-grades"."q21",
+    "cambridge-listening-grades"."q21_response",
+    "cambridge-listening-grades"."q21_category",
+    "cambridge-listening-grades"."q22",
+    "cambridge-listening-grades"."q22_response",
+    "cambridge-listening-grades"."q22_category",
+    "cambridge-listening-grades"."q23",
+    "cambridge-listening-grades"."q23_response",
+    "cambridge-listening-grades"."q23_category",
+    "cambridge-listening-grades"."q24",
+    "cambridge-listening-grades"."q24_response",
+    "cambridge-listening-grades"."q24_category",
+    "cambridge-listening-grades"."q25",
+    "cambridge-listening-grades"."q25_response",
+    "cambridge-listening-grades"."q25_category",
+    "cambridge-listening-grades"."percentage",
+    "cambridge-listening-grades"."q1_error",
+    "cambridge-listening-grades"."q2_error",
+    "cambridge-listening-grades"."q3_error",
+    "cambridge-listening-grades"."q4_error",
+    "cambridge-listening-grades"."q5_error",
+    "cambridge-listening-grades"."q6_error",
+    "cambridge-listening-grades"."q7_error",
+    "cambridge-listening-grades"."q8_error",
+    "cambridge-listening-grades"."q9_error",
+    "cambridge-listening-grades"."q10_error",
+    "cambridge-listening-grades"."q11_error",
+    "cambridge-listening-grades"."q12_error",
+    "cambridge-listening-grades"."q13_error",
+    "cambridge-listening-grades"."q14_error",
+    "cambridge-listening-grades"."q15_error",
+    "cambridge-listening-grades"."q16_error",
+    "cambridge-listening-grades"."q17_error",
+    "cambridge-listening-grades"."q18_error",
+    "cambridge-listening-grades"."q19_error",
+    "cambridge-listening-grades"."q20_error",
+    "cambridge-listening-grades"."q21_error",
+    "cambridge-listening-grades"."q22_error",
+    "cambridge-listening-grades"."q23_error",
+    "cambridge-listening-grades"."q24_error",
+    "cambridge-listening-grades"."q25_error"
+   FROM "public"."cambridge-listening-grades";
+
+
+ALTER VIEW "public"."cambridge_listening_grades" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."cambridge_reading_grades" (
@@ -2589,6 +2734,12 @@ GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE "public".
 GRANT ALL ON SEQUENCE "public"."cambridge-listening-grades_id_seq" TO "anon";
 GRANT ALL ON SEQUENCE "public"."cambridge-listening-grades_id_seq" TO "authenticated";
 GRANT ALL ON SEQUENCE "public"."cambridge-listening-grades_id_seq" TO "service_role";
+
+
+
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE "public"."cambridge_listening_grades" TO "anon";
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE "public"."cambridge_listening_grades" TO "authenticated";
+GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,TRUNCATE,UPDATE ON TABLE "public"."cambridge_listening_grades" TO "service_role";
 
 
 
