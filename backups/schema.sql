@@ -1496,7 +1496,7 @@ CREATE TABLE IF NOT EXISTS "public"."speaking_assessment_cambridge" (
     "audio_url" "text",
     "arguments_ideas_evidence" numeric,
     "arguments_ideas_evidence_feedback" "text",
-    CONSTRAINT "speaking_assessment_cambridge_assessment_type_check" CHECK (("assessment_type" = ANY (ARRAY['CA'::"text", 'Formative'::"text", 'Term 1 Finals'::"text", 'Term 2 Finals'::"text", 'Term 2 Midterm'::"text"]))),
+    CONSTRAINT "speaking_assessment_cambridge_assessment_type_check" CHECK (("assessment_type" = ANY (ARRAY['CA'::"text", 'Formative'::"text", 'Term 1 Finals'::"text", 'Term 2 Finals'::"text", 'Term 2 Midterm'::"text", 'Term 1 Midterm'::"text"]))),
     CONSTRAINT "speaking_assessment_cambridge_exam_type_check" CHECK (("exam_type" = ANY (ARRAY['KEY'::"text", 'PET'::"text", 'FIRST'::"text", 'bespoke'::"text"])))
 );
 
