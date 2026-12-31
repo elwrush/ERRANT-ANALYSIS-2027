@@ -4,7 +4,7 @@ SET session_replication_role = replica;
 -- PostgreSQL database dump
 --
 
--- \restrict GPNh5OIkl5Cyr82wyDbWsz1DIbEvt7QmlkZ6nYzbwvaSyQBE4tLZSiCo1nEEqD6
+-- \restrict 2I4KOwZYnLwf12LtW5ZvUoUhMrWr9UAGBjUqIYHpulfFmYNhGxCjkeoGTivZVvH
 
 -- Dumped from database version 15.8
 -- Dumped by pg_dump version 17.12
@@ -17713,6 +17713,6 @@ SELECT pg_catalog.setval('"public"."vocab_entry_scores_id_seq"', 83, true);
 -- PostgreSQL database dump complete
 --
 
--- \unrestrict GPNh5OIkl5Cyr82wyDbWsz1DIbEvt7QmlkZ6nYzbwvaSyQBE4tLZSiCo1nEEqD6
+-- \unrestrict 2I4KOwZYnLwf12LtW5ZvUoUhMrWr9UAGBjUqIYHpulfFmYNhGxCjkeoGTivZVvH
 
 RESET ALL;
